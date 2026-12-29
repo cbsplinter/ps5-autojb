@@ -4,9 +4,9 @@ setlocal
 cd /d "%~dp0"
 if not exist my-ps5.cmd (
   set /p PS5=Address of your PS5, for example 192.168.1.50: 
-  call echo set PS5=%%PS5%%> my-ps5.cmd
+  call echo set PS5=%%PS5%%> "%~dp0my-ps5.cmd"
 )
-call my-ps5.cmd
+call "%~dp0my-ps5.cmd"
 if not exist .venv\ready (
   echo First time only: getting ready...
   python -m venv .venv || goto end
