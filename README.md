@@ -18,13 +18,17 @@ address of the PS5 and installs what it needs in its own folder. Or:
 
 ```
 python jailbreak.py <PS5 address> --restart     restart, then jailbreak
+python jailbreak.py <PS5 address> --force       the same, even if a game is open
 python jailbreak.py <PS5 address>               jailbreak, if it is not running yet
 python jailbreak.py <PS5 address> --dry-run     only go to the app's page
 python jailbreak.py <PS5 address> --picture x.png   only save the screen
 ```
 
 - It refuses to restart while a game is open, also in the background, and when it
-  cannot check that. It asks Payload Manager for this.
+  cannot check that. It asks Payload Manager for this. `--force` restarts anyway,
+  and what was not saved in the game is lost. The start file takes it too:
+  `"Restart PS5 and jailbreak.cmd" --force`.
+- It cannot restart a PS5 on which the jailbreak is not running.
 - It stops after three failed attempts and saves the last picture it saw.
 - It always ends by itself, at the latest after ten minutes.
 
@@ -62,9 +66,15 @@ app, icon or language make new ones, in 1280x720:
 
 For whoever builds on this:
 
-- Remote Play has no "open this app". The PS5 does not report the open app on port
-  9302 either; Payload Manager's process list shows `eboot.bin` while a game is
-  open.
+- Remote Play cannot open a chosen app over the home network. Sony's own app asks
+  Sony's servers to do it (`launchTitle`), which needs a PS5 that is online and
+  signed in. The `extTitleId` that every connection sends is ignored by the PS5
+  (tested with an installed game).
+- Once the jailbreak runs, websrv opens a game by its ID without any tiles:
+  `http://<PS5 address>:8080/launch?titleId=PPSA00000`. It can answer 503 and
+  still open it. Media apps can fail this way with CE-105773-3.
+- The PS5 does not report the open app on port 9302; Payload Manager's process
+  list shows `eboot.bin` while a game is open.
 - pyremoteplay still connects to firmware 8.20 with chiaki-ng's pairing, after the
   small fixes in `remoteplay.py`. After a disconnect the PS5 says "in use" for 6
   to 9 seconds.

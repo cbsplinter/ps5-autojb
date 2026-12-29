@@ -4,7 +4,7 @@
 It looks at the picture before every press, so it does not matter where the tile
 is. It opens the app's own page first and only presses Start when everything on
 that page is right. It does nothing when the jailbreak already runs, and does not
-restart while a game is open.
+restart while a game is open, unless told to with --force.
 """
 import argparse
 import asyncio
@@ -215,7 +215,7 @@ def game_open(args):
         with urllib.request.urlopen(f"http://{args.host}:8084/processes_list", timeout=8) as reply:
             names = [p["name"].lower() for p in json.load(reply)["processes"]]
     except (OSError, ValueError, KeyError) as error:
-        raise Stop(f"Not restarting: could not check whether a game is open ({error})")
+        raise Stop(f"Not restarting: could not check whether a game is open ({error}). --force restarts anyway")
     return any("eboot" in name for name in names)
 
 
@@ -227,7 +227,8 @@ async def restart(args):
             answer = reply.read(500).decode("utf-8", "replace")
     except OSError as error:
         answer = str(error)
-    if not await wait_for(lambda: not is_open(args.host, args.ready_port), 60):
+    if not await wait_for(lambda: not is_open(args.host, args.ready_port)
+                          and not is_open(args.host, 8080), 60):
         raise Stop(f"The PS5 did not restart: {answer.strip()[-100:]}")
     say("The PS5 went down")
     await asyncio.sleep(5)
@@ -244,12 +245,19 @@ async def run(args):
             cv2.imwrite(str(args.picture), cv2.cvtColor(await play.picture(), cv2.COLOR_RGB2BGR))
         say(f"Saved {args.picture}")
         return
-    if is_open(args.host, args.ready_port) and not args.dry_run:
+    running = is_open(args.host, args.ready_port)
+    if args.force and not args.dry_run:  # no questions asked
+        if running or is_open(args.host, 8080):
+            say("Restarting the PS5, whatever is open")
+            await restart(args)
+        else:
+            say("Cannot restart without the jailbreak, so only running it")
+    elif running and not args.dry_run:
         if not args.restart:
             say("The jailbreak is already running")
             return
         if game_open(args):
-            raise Stop("Not restarting: a game is open")
+            raise Stop("Not restarting: a game is open (--force restarts anyway)")
         say("Restarting the PS5")
         await restart(args)
 
@@ -283,6 +291,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", help="address of the PS5")
     parser.add_argument("--restart", action="store_true", help="restart the PS5 first")
+    parser.add_argument("--force", action="store_true",
+                        help="restart even if a game is open; what was not saved in it is lost")
     parser.add_argument("--dry-run", action="store_true", help="only move to the tile, do not open it")
     parser.add_argument("--picture", type=pathlib.Path, metavar="FILE", help="only save a picture of the screen")
     parser.add_argument("--restart-payload", default="/data/ps5-restart.elf", help="where ps5-restart.elf is on the PS5")
